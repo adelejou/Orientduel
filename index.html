@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#153a32">
+<meta name="description" content="ORIENT'DUEL — gestion hors ligne des duels de course d'orientation">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<title>ORIENT'DUEL</title>
+<style>
+:root{--green:#153a32;--green2:#246b56;--gold:#e4b84d;--paper:#f3f5f2;--ink:#17231f;--muted:#64736c;--line:#dce4de;--white:#fff;--red:#a43b36}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.4 system-ui,-apple-system,Segoe UI,sans-serif}
+header{background:var(--green);color:white;padding:14px 18px;position:sticky;top:0;z-index:5;box-shadow:0 2px 8px #0002}
+.head{max-width:1200px;margin:auto;display:flex;align-items:center;justify-content:space-between;gap:12px}.brand{font-weight:900;letter-spacing:.08em;font-size:1.2rem}.sub{font-size:.78rem;opacity:.8}
+nav{display:flex;gap:8px;max-width:1200px;margin:12px auto 0;overflow:auto}
+nav button{white-space:nowrap;background:#ffffff20;color:white;border:1px solid #ffffff44;padding:9px 13px;border-radius:10px;font-weight:700}
+nav button.active{background:white;color:var(--green)}
+main{max-width:1200px;margin:18px auto;padding:0 14px 50px}
+h1{font-size:1.55rem;margin:8px 0 4px}h2{font-size:1.12rem;margin:0 0 12px}.muted{color:var(--muted);font-size:.9rem}
+.toolbar,.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.toolbar{justify-content:space-between;margin:12px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
+.card{background:white;border:1px solid var(--line);border-radius:16px;padding:14px;box-shadow:0 2px 7px #1222}
+.card h3{margin:0 0 8px;font-size:1.05rem}.duel-head{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.pill{display:inline-block;padding:4px 9px;border-radius:99px;background:#e8eee9;color:var(--green);font-size:.78rem;font-weight:800}
+.pill.gold{background:#fff2cf;color:#76550b}.pill.done{background:#dff3e6;color:#17633b}
+button,.button{border:0;border-radius:11px;padding:11px 14px;background:var(--green2);color:white;font-weight:800;font-size:.95rem;cursor:pointer}
+button.secondary{background:#e8eee9;color:var(--green)}button.danger{background:#f8e6e4;color:var(--red)}button:disabled{opacity:.45}
+input,select{width:100%;padding:11px;border:1px solid #cbd6ce;border-radius:10px;font:inherit;background:white}
+label{display:block;font-size:.85rem;font-weight:750;margin:8px 0 5px}
+.fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.player{background:#f7f9f7;border-radius:12px;padding:10px;margin-top:10px}
+.player strong{display:block;margin-bottom:4px}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.statgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.stat{background:white;border:1px solid var(--line);border-radius:14px;padding:14px}.stat b{font-size:1.5rem;display:block}
+.hidden{display:none!important}.notice{padding:12px;border-radius:12px;background:#fff5d9;color:#654d11;margin:12px 0}
+table{width:100%;border-collapse:collapse;background:white;border-radius:12px;overflow:hidden}th,td{text-align:left;padding:10px;border-bottom:1px solid var(--line)}th{background:#eaf0eb}
+.small{font-size:.82rem}.status{font-weight:800;color:var(--green)}
+@media(max-width:600px){.fields{grid-template-columns:1fr 1fr}.fields .wide{grid-column:span 2}header{padding:12px}h1{font-size:1.3rem}}
+</style>
+</head>
+<body>
+<header>
+ <div class="head"><div><div class="brand">ORIENT'DUEL</div><div class="sub">Les défis d'orientation, même sans réseau</div></div><div id="net" class="sub">Mode hors ligne prêt</div></div>
+ <nav id="nav">
+  <button class="active" data-page="defis">Nouveaux défis</button>
+  <button data-page="classements">Classements</button>
+  <button data-page="eleves">Élèves</button>
+  <button data-page="reglages">Réglages</button>
+ </nav>
+</header>
+<main>
+<section id="page-defis">
+ <h1>Tableau des défis</h1><div class="muted">Les défis en attente restent visibles. Après chaque résultat enregistré, un nouveau défi est préparé automatiquement si des élèves sont disponibles.</div>
+ <div class="toolbar"><div class="row"><label style="margin:0">Défis à préparer <select id="count" style="width:auto;display:inline-block"><option>4</option><option selected>6</option><option>8</option><option>10</option><option>12</option></select></label><button id="generate">Préparer / compléter les défis</button></div><button class="secondary" id="resetQueue">Vider les défis en attente</button></div>
+ <div id="queue" class="grid"></div>
+ <h2 style="margin-top:24px">Défis terminés</h2><div id="history" class="grid"></div>
+</section>
+<section id="page-classements" class="hidden"><h1>Classements</h1><div class="grid"><div><h2>Argent</h2><div id="rankSilver"></div></div><div><h2>Or</h2><div id="rankGold"></div></div></div></section>
+<section id="page-eleves" class="hidden"><h1>Élèves et statistiques</h1><div class="card"><h2>Ajouter un élève</h2><div class="row"><input id="newName" placeholder="Prénom / identifiant de l'élève"><button id="addStudent">Ajouter en ligue Argent</button></div></div><div id="students" class="grid" style="margin-top:12px"></div></section>
+<section id="page-reglages" class="hidden"><h1>Espace enseignant</h1><div class="notice">Prototype de travail : les données restent sur cette tablette et dans ce navigateur. Fais régulièrement une sauvegarde JSON.</div>
+ <div class="card"><h2>Accès enseignant</h2><div class="row"><input id="pin" type="password" inputmode="numeric" placeholder="Code PIN"><button id="unlock">Déverrouiller</button></div><div id="settingsBody" class="hidden">
+ <div class="grid"><div><label>PIN enseignant</label><input id="newPin" value="1234"></div><div><label>Victoires Argent pour passer en Or</label><input id="promotion" type="number" min="1" value="3"></div><div><label>Temps limite Argent (minutes)</label><input id="silverLimit" type="number" value="15"></div><div><label>Temps limite Or (minutes)</label><input id="goldLimit" type="number" value="18"></div></div>
+ <h2 style="margin-top:18px">Parcours Argent</h2><div id="silverCourses"></div><h2 style="margin-top:18px">Parcours Or</h2><div id="goldCourses"></div>
+ <div class="actions"><button id="saveSettings">Enregistrer les réglages</button><button class="secondary" id="export">Exporter la sauvegarde JSON</button><label class="button secondary" style="display:inline-block">Importer JSON<input id="import" type="file" accept="application/json" hidden></label><button class="danger" id="wipe">Effacer toutes les données</button></div>
+ </div></div></section>
+</main>
+<script>
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const defaultData=()=>({pin:"1234",promotion:3,limits:{Argent:15,Or:18},students:[],courses:{Argent:Array.from({length:8},(_,i)=>({name:`Parcours Argent ${i+1}`,distance:400+i*12})),Or:Array.from({length:8},(_,i)=>({name:`Parcours Or ${i+1}`,distance:500+i*12}))},queue:[],history:[],nextId:1});
+let db;
+function load(){try{db=JSON.parse(localStorage.getItem("orientduel-data"))||defaultData()}catch{db=defaultData()} save()}
+function save(){localStorage.setItem("orientduel-data",JSON.stringify(db))}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function student(id){return db.students.find(s=>s.id===id)}
+function wins(s){return db.history.filter(d=>d.winner===s.id).length}
+function losses(s){return db.history.filter(d=>d.loser===s.id).length}
+function league(s){return s.league||"Argent"}
+function duration(sec){return `${String(Math.floor(sec/60)).padStart(2,'0')}:${String(sec%60).padStart(2,'0')}`}
+function parseTime(v){let p=v.split(":").map(Number);return p.length===2&&p.every(Number.isFinite)&&p[0]>=0&&p[1]>=0&&p[1]<60?p[0]*60+p[1]:NaN}
+function lastCourses(id){return db.history.filter(d=>d.a===id||d.b===id).map(d=>({id:d.a===id?d.courseA:d.courseB,at:d.id})).slice(-5).map(x=>x.id)}
+function courseFor(s){let recent=lastCourses(s.id),list=db.courses[league(s)];return list.findIndex((c,i)=>!recent.includes(i))>=0?list.findIndex((c,i)=>!recent.includes(i)):0}
+function pairCount(a,b){return db.history.filter(d=>(d.a===a&&d.b===b)||(d.a===b&&d.b===a)).length}
+function scheduleScore(a,b){return pairCount(a.id,b.id)*100+(a.played+b.played)*3+(a.id===b.id?99999:0)}
+function makeDuel(){let available=db.students.filter(s=>!db.queue.some(d=>d.a===s.id||d.b===s.id));let pairs=[];for(let i=0;i<available.length;i++)for(let j=i+1;j<available.length;j++)if(league(available[i])===league(available[j]))pairs.push([available[i],available[j]]);
+ if(!pairs.length)return null;pairs.sort((x,y)=>scheduleScore(...x)-scheduleScore(...y));let [a,b]=pairs[0],ca=courseFor(a),cb=courseFor(b);a.played=(a.played||0)+1;b.played=(b.played||0)+1;return{id:db.nextId++,a:a.id,b:b.id,league:league(a),courseA:ca,courseB:cb,created:new Date().toISOString(),status:"pending"}}
+function generate(showAlert=true){let n=Number($("#count").value)||6;let made=0;while(db.queue.length<n){let d=makeDuel();if(!d)break;db.queue.push(d);made++}save();render();if(!made&&showAlert)alert("Impossible de préparer un nouveau duel : il faut au moins deux élèves disponibles dans la même ligue.")}
+function render(){renderQueue();renderHistory();renderRanks();renderStudents();$("#net").textContent=navigator.onLine?"Connecté (l'application fonctionne aussi hors ligne)":"Hors connexion — données enregistrées localement"}
+function renderQueue(){let el=$("#queue");el.innerHTML="";if(!db.queue.length)el.innerHTML='<div class="notice">Aucun défi en attente. Appuie sur « Préparer / compléter les défis ».</div>';
+ db.queue.forEach(d=>{let a=student(d.a),b=student(d.b);if(!a||!b)return;let courseA=db.courses[d.league][d.courseA]||{name:"Parcours",distance:"?"},courseB=db.courses[d.league][d.courseB]||{name:"Parcours",distance:"?"};let card=document.createElement("article");card.className="card";card.innerHTML=`<div class="duel-head"><h3>Défi n°${d.id}</h3><span class="pill ${d.league==='Or'?'gold':''}">${d.league}</span></div><div><b>${esc(a.name)}</b> contre <b>${esc(b.name)}</b></div><div class="muted">${esc(course.name)} · ${course.distance} m</div>
+ <div class="player"><strong>${esc(a.name)}</strong><div class="fields"><div><label>Bonnes réponses</label><input type="number" min="0" id="aok${d.id}"></div><div><label>Total questions</label><input type="number" min="1" id="atot${d.id}"></div><div><label>Temps (mm:ss)</label><input id="atime${d.id}" placeholder="12:30"></div></div></div>
+ <div class="player"><strong>${esc(b.name)}</strong><div class="fields"><div><label>Bonnes réponses</label><input type="number" min="0" id="bok${d.id}"></div><div><label>Total questions</label><input type="number" min="1" id="btot${d.id}"></div><div><label>Temps (mm:ss)</label><input id="btime${d.id}" placeholder="13:10"></div></div></div>
+ <div class="actions"><button data-save="${d.id}">Enregistrer le duel</button><button class="secondary" data-cancel="${d.id}">Retirer</button></div>`;el.append(card)});
+ $$("[data-save]").forEach(b=>b.onclick=()=>saveDuel(Number(b.dataset.save)));$$("[data-cancel]").forEach(b=>b.onclick=()=>{db.queue=db.queue.filter(d=>d.id!==Number(b.dataset.cancel));save();render()})}
+function saveDuel(id){let d=db.queue.find(x=>x.id===id);if(!d)return;let vals=["aok","atot","bok","btot"].map(k=>Number($(`#${k}${id}`).value)),ta=parseTime($(`#atime${id}`).value.trim()),tb=parseTime($(`#btime${id}`).value.trim());if(vals.some(x=>!Number.isInteger(x)||x<0)||vals[1]<1||vals[3]<1||vals[0]>vals[1]||vals[2]>vals[3]||!Number.isFinite(ta)||!Number.isFinite(tb)){alert("Vérifie les réponses, le total de questions et les temps au format mm:ss.");return}
+ let [ao,at,bo,bt]=vals,limit=db.limits[d.league]*60,wa=ta<=limit,wb=tb<=limit,winner=null,loser=null;
+ if(wa&&!wb)winner=d.a,loser=d.b;else if(wb&&!wa)winner=d.b,loser=d.a;else if(wa&&wb){if(ao>bo)winner=d.a,loser=d.b;else if(bo>ao)winner=d.b,loser=d.a;else if(ta<tb)winner=d.a,loser=d.b;else if(tb<ta)winner=d.b,loser=d.a}
+ db.history.push({...d,ao,at,bo,bt,ta,tb,winner,loser,finished:new Date().toISOString()});
+ if(winner){let s=student(winner);s.wins=(s.wins||0)+1;if(league(s)==="Argent"&&s.wins>=Number(db.promotion)){s.league="Or";s.wins=0}}
+ db.queue=db.queue.filter(x=>x.id!==id);save();generate(false);alert(winner?`Duel enregistré. Vainqueur : ${student(winner).name}.`:"Duel enregistré : égalité ou aucun vainqueur.");}
+function renderHistory(){let el=$("#history");el.innerHTML=db.history.slice().reverse().slice(0,20).map(d=>{let a=student(d.a)?.name||"Élève",b=student(d.b)?.name||"Élève",w=d.winner?student(d.winner)?.name:"Aucun vainqueur";return `<div class="card"><div class="duel-head"><h3>Défi n°${d.id}</h3><span class="pill done">Terminé</span></div><b>${esc(a)} – ${esc(b)}</b><div class="muted">${d.ao}/${d.at} · ${duration(d.ta)} | ${d.bo}/${d.bt} · ${duration(d.tb)}</div><div class="status">Résultat : ${esc(w||"—")}</div></div>`}).join("")||'<div class="muted">Aucun duel terminé pour le moment.</div>'}
+function renderRanks(){for(let l of ["Argent","Or"]){let arr=db.students.filter(s=>league(s)===l).sort((a,b)=>wins(b)-wins(a)||losses(a)-losses(b));$("#rank"+(l==="Argent"?"Silver":"Gold")).innerHTML=arr.length?`<table><tr><th>Élève</th><th>V</th><th>D</th></tr>${arr.map(s=>`<tr><td>${esc(s.name)}</td><td>${wins(s)}</td><td>${losses(s)}</td></tr>`).join("")}</table>`:'<div class="muted">Aucun élève.</div>'}}
+function renderStudents(){$("#students").innerHTML=db.students.map(s=>{let h=db.history.filter(d=>d.a===s.id||d.b===s.id),distance=h.reduce((n,d)=>n+(d.a===s.id?db.courses[d.league][d.courseA]?.distance||0:db.courses[d.league][d.courseB]?.distance||0),0),correct=h.reduce((n,d)=>n+(d.a===s.id?d.ao:d.bo),0),total=h.reduce((n,d)=>n+(d.a===s.id?d.at:d.bt),0);return `<div class="card"><div class="duel-head"><h3>${esc(s.name)}</h3><span class="pill ${league(s)==='Or'?'gold':''}">${league(s)}</span></div><div class="statgrid"><div class="stat"><b>${wins(s)}</b><span class="small">Victoires</span></div><div class="stat"><b>${losses(s)}</b><span class="small">Défaites</span></div><div class="stat"><b>${distance} m</b><span class="small">Distance</span></div><div class="stat"><b>${total?Math.round(correct/total*100):0}%</b><span class="small">Réussite</span></div></div><div class="actions"><button class="secondary" data-league="${s.id}">Changer de ligue</button><button class="danger" data-del="${s.id}">Supprimer</button></div></div>`}).join("")||'<div class="muted">Ajoute les élèves pour commencer.</div>';
+ $$("[data-league]").forEach(b=>b.onclick=()=>{let s=student(b.dataset.league);s.league=league(s)==="Argent"?"Or":"Argent";save();render()});$$("[data-del]").forEach(b=>b.onclick=()=>{if(confirm("Supprimer cet élève et ses défis ?")){let id=b.dataset.del;db.students=db.students.filter(s=>s.id!==id);db.queue=db.queue.filter(d=>d.a!==id&&d.b!==id);save();render()}})}
+function renderCourses(l){let el=$("#"+(l==="Argent"?"silverCourses":"goldCourses"));el.innerHTML=db.courses[l].map((c,i)=>`<div class="row"><input data-cname="${l}-${i}" value="${esc(c.name)}"><input style="max-width:110px" type="number" data-cdist="${l}-${i}" value="${c.distance}"><span class="small">m</span></div>`).join("")}
+function unlock(){if($("#pin").value!==db.pin){alert("Code incorrect.");return}$("#settingsBody").classList.remove("hidden");$("#newPin").value=db.pin;$("#promotion").value=db.promotion;$("#silverLimit").value=db.limits.Argent;$("#goldLimit").value=db.limits.Or;renderCourses("Argent");renderCourses("Or")}
+$$("nav button").forEach(b=>b.onclick=()=>{$$("nav button").forEach(x=>x.classList.toggle("active",x===b));$$("main section").forEach(x=>x.classList.toggle("hidden",x.id!=="page-"+b.dataset.page))});
+$("#generate").onclick=generate;$("#resetQueue").onclick=()=>{if(confirm("Retirer tous les défis en attente ?")){db.queue=[];save();render()}}
+$("#addStudent").onclick=()=>{let name=$("#newName").value.trim();if(!name)return;db.students.push({id:"s"+Date.now()+Math.random().toString(16).slice(2,5),name,league:"Argent",wins:0,played:0});$("#newName").value="";save();render()}
+$("#unlock").onclick=unlock;
+$("#saveSettings").onclick=()=>{db.pin=$("#newPin").value||"1234";db.promotion=Math.max(1,Number($("#promotion").value)||3);db.limits.Argent=Math.max(1,Number($("#silverLimit").value)||15);db.limits.Or=Math.max(1,Number($("#goldLimit").value)||18);for(let l of ["Argent","Or"])db.courses[l].forEach((c,i)=>{c.name=$(`[data-cname="${l}-${i}"]`).value;c.distance=Number($(`[data-cdist="${l}-${i}"]`).value)||c.distance});save();alert("Réglages enregistrés.")};
+$("#export").onclick=()=>{let blob=new Blob([JSON.stringify(db,null,2)],{type:"application/json"}),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="orientduel-sauvegarde.json";a.click();URL.revokeObjectURL(a.href)};
+$("#import").onchange=async e=>{try{let obj=JSON.parse(await e.target.files[0].text());if(!obj.students||!obj.courses||!obj.history)throw Error();db=obj;save();render();alert("Sauvegarde importée.")}catch{alert("Fichier de sauvegarde invalide.")}};
+$("#wipe").onclick=()=>{if(confirm("Effacer définitivement toutes les données ?")){db=defaultData();save();render();$("#settingsBody").classList.add("hidden")}};
+window.addEventListener("online",render);window.addEventListener("offline",render);
+load();render();
+if("serviceWorker" in navigator && location.protocol!=="file:"){navigator.serviceWorker.register("./sw.js").catch(()=>{});}
+</script>
+</body></html>
