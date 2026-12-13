@@ -42,7 +42,7 @@ table{width:100%;border-collapse:collapse;background:white;border-radius:12px;ov
 </head>
 <body>
 <header>
- <div class="head"><div><div class="brand">ORIENT'DUEL</div><div class="sub">Les défis d'orientation, même sans réseau</div></div><div id="net" class="sub">Mode hors ligne prêt</div></div>
+ <div class="head"><div><div class="brand">ORIENT'DUEL</div><div class="sub">Les défis d'orientation, même sans réseau</div><div class="row" style="margin-top:8px"><label style="margin:0;color:white">Classe <select id="classSelect" style="width:auto;display:inline-block"></select></label></div></div><div id="net" class="sub">Mode hors ligne prêt</div></div>
  <nav id="nav">
   <button class="active" data-page="defis">Nouveaux défis</button>
   <button data-page="classements">Classements</button>
@@ -59,34 +59,49 @@ table{width:100%;border-collapse:collapse;background:white;border-radius:12px;ov
 </section>
 <section id="page-classements" class="hidden"><h1>Classements</h1><div class="grid"><div><h2>Argent</h2><div id="rankSilver"></div></div><div><h2>Or</h2><div id="rankGold"></div></div></div></section>
 <section id="page-eleves" class="hidden"><h1>Élèves et statistiques</h1><div class="card"><h2>Ajouter un élève</h2><div class="row"><input id="newName" placeholder="Prénom / identifiant de l'élève"><button id="addStudent">Ajouter en ligue Argent</button></div></div><div id="students" class="grid" style="margin-top:12px"></div></section>
-<section id="page-reglages" class="hidden"><h1>Espace enseignant</h1><div class="notice">Prototype de travail : les données restent sur cette tablette et dans ce navigateur. Fais régulièrement une sauvegarde JSON.</div>
- <div class="card"><h2>Accès enseignant</h2><div class="row"><input id="pin" type="password" inputmode="numeric" placeholder="Code PIN"><button id="unlock">Déverrouiller</button></div><div id="settingsBody" class="hidden">
+<section id="page-reglages" class="hidden"><h1>Espace enseignant</h1><div class="notice">Chaque classe possède ses propres élèves, défis, classements et statistiques. Les données restent sur cette tablette et dans ce navigateur. Fais régulièrement une sauvegarde JSON.</div>
+ <div class="card"><h2>Accès enseignant</h2><div class="row"><input id="pin" type="password" inputmode="numeric" placeholder="Code PIN"><button id="unlock">Déverrouiller</button></div><div id="settingsBody" class="hidden"><div class="row"><button id="addClass" class="secondary">Créer une classe</button><button id="renameClass" class="secondary">Renommer cette classe</button></div>
  <div class="grid"><div><label>PIN enseignant</label><input id="newPin" value="1234"></div><div><label>Victoires Argent pour passer en Or</label><input id="promotion" type="number" min="1" value="3"></div><div><label>Temps limite Argent (minutes)</label><input id="silverLimit" type="number" value="15"></div><div><label>Temps limite Or (minutes)</label><input id="goldLimit" type="number" value="18"></div></div>
  <h2 style="margin-top:18px">Parcours Argent</h2><div id="silverCourses"></div><h2 style="margin-top:18px">Parcours Or</h2><div id="goldCourses"></div>
- <div class="actions"><button id="saveSettings">Enregistrer les réglages</button><button class="secondary" id="export">Exporter la sauvegarde JSON</button><label class="button secondary" style="display:inline-block">Importer JSON<input id="import" type="file" accept="application/json" hidden></label><button class="danger" id="wipe">Effacer toutes les données</button></div>
+ <div class="actions"><button id="saveSettings">Enregistrer les réglages</button><button class="secondary" id="export">Exporter la sauvegarde JSON</button><label class="button secondary" style="display:inline-block">Importer JSON<input id="import" type="file" accept="application/json" hidden></label><button class="danger" id="wipe">Effacer les données de cette classe</button></div>
  </div></div></section>
 </main>
 <script>
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
-const defaultData=()=>({pin:"1234",promotion:3,limits:{Argent:15,Or:18},students:[],courses:{Argent:Array.from({length:8},(_,i)=>({name:`Parcours Argent ${i+1}`,distance:400+i*12})),Or:Array.from({length:8},(_,i)=>({name:`Parcours Or ${i+1}`,distance:500+i*12}))},queue:[],history:[],nextId:1});
-let db;
+const defaultData=()=>({pin:"1234",promotion:3,limits:{Argent:15,Or:18},students:[],courses:{Argent:Array.from({length:8},(_,i)=>({name:`Parcours Argent ${i+1}`,distance:400+i*12,route:"1, 2, 4, 6"})),Or:Array.from({length:8},(_,i)=>({name:`Parcours Or ${i+1}`,distance:500+i*12,route:"1, 2, 4, 6"}))},queue:[],history:[],nextId:1});
+let db, school, activeClassId;
+function normalizeClass(data){
+ const d=data&&typeof data==="object"?data:defaultData(),base=defaultData();
+ d.pin=d.pin||"1234";d.promotion=Number(d.promotion)||3;d.limits=d.limits||base.limits;
+ d.courses=d.courses||base.courses;for(const l of ["Argent","Or"]){d.courses[l]=Array.isArray(d.courses[l])?d.courses[l]:base.courses[l];d.courses[l].forEach(c=>{if(!c.route)c.route="1, 2, 4, 6";});}d.queue=Array.isArray(d.queue)?d.queue:[];d.history=Array.isArray(d.history)?d.history:[];
+ d.students=Array.isArray(d.students)?d.students:[];d.nextId=Number(d.nextId)||1;return d;
+}
+function repairQueueCourses(data){
+ const used={Argent:new Set(),Or:new Set()};
+ for(const duel of data.queue||[]){
+  const l=duel.league||"Argent",list=data.courses[l]||[];
+  let idx=Number.isInteger(duel.courseA)?duel.courseA:0;
+  if(used[l].has(idx)||idx<0||idx>=list.length)idx=list.findIndex((c,i)=>!used[l].has(i));
+  if(idx>=0){duel.courseA=idx;duel.courseB=idx;used[l].add(idx);}
+ }
+}
 function load(){
  const raw=localStorage.getItem("orientduel-data");
- if(raw){
-  try{db=JSON.parse(raw)}catch(e){db=defaultData();alert("Les anciennes données n'ont pas pu être lues. Ne supprime pas les données du navigateur.");}
- }else db=defaultData();
- if(!db||!Array.isArray(db.students)||!db.courses||!Array.isArray(db.queue)||!Array.isArray(db.history)) db=defaultData();
- db.pin=db.pin||"1234";db.promotion=Number(db.promotion)||3;
- db.limits=db.limits||{Argent:15,Or:18};
- db.courses=db.courses||defaultData().courses;
- db.queue=db.queue||[];db.history=db.history||[];db.students=db.students||[];
- db.nextId=Number(db.nextId)||1;
- save();
+ try{
+  const parsed=raw?JSON.parse(raw):null;
+  if(parsed&&Array.isArray(parsed.classes)){school=parsed;if(!school.classes.length)school.classes=[{id:"classe-1",name:"Classe 1",data:defaultData()}];}
+  else{
+   const legacy=normalizeClass(parsed||defaultData());
+   school={activeClassId:"classe-1",classes:[{id:"classe-1",name:"Classe 1",data:legacy}]};
+  }
+ }catch(e){alert("Les données existantes n'ont pas pu être lues. Ne supprime surtout pas les données du navigateur.");school={activeClassId:"classe-1",classes:[{id:"classe-1",name:"Classe 1",data:defaultData()}]};}
+ school.classes=school.classes.map(c=>{const data=normalizeClass(c.data);repairQueueCourses(data);return{id:c.id||("c"+Math.random().toString(36).slice(2)),name:c.name||"Classe",data};});
+ activeClassId=school.activeClassId||school.classes[0].id;if(!school.classes.some(c=>c.id===activeClassId))activeClassId=school.classes[0].id;
+ school.activeClassId=activeClassId;db=activeClass().data;renderClassSelect();save();
 }
-function save(){
- try{localStorage.setItem("orientduel-data",JSON.stringify(db));return true}
- catch(e){alert("ATTENTION : la sauvegarde locale a échoué. Exporte tes données dès que possible.");return false}
-}
+function activeClass(){return school.classes.find(c=>c.id===activeClassId)||school.classes[0]}
+function save(){try{activeClass().data=db;school.activeClassId=activeClassId;localStorage.setItem("orientduel-data",JSON.stringify(school));return true}catch(e){alert("ATTENTION : la sauvegarde locale a échoué. Exporte les données dès que possible.");return false}}
+function renderClassSelect(){const sel=$("#classSelect");if(!sel)return;sel.innerHTML=school.classes.map(c=>`<option value="${esc(c.id)}">${esc(c.name)}</option>`).join("");sel.value=activeClassId;}
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function student(id){return db.students.find(s=>s.id===id)}
 function wins(s){return db.history.filter(d=>d.winner===s.id).length}
@@ -116,18 +131,22 @@ function scheduleScore(a,b){
  return pairCount(a.id,b.id)*100000+(playedCount(a.id)+playedCount(b.id))*100+
   Math.abs(playedCount(a.id)-playedCount(b.id));
 }
-function makeDuel(){
- const busy=new Set(db.queue.flatMap(d=>[d.a,d.b]));
- const available=db.students.filter(s=>!busy.has(s.id));
- const pairs=[];
- for(let i=0;i<available.length;i++)for(let j=i+1;j<available.length;j++)
-  if(league(available[i])===league(available[j]))pairs.push([available[i],available[j]]);
- if(!pairs.length)return null;
- pairs.sort((x,y)=>scheduleScore(...x)-scheduleScore(...y));
- const [a,b]=pairs[0],ca=courseFor(a),cb=courseFor(b);
- return{id:db.nextId++,a:a.id,b:b.id,league:league(a),courseA:ca,courseB:cb,created:new Date().toISOString(),status:"pending"};
+function courseForPair(a,b,l){
+ const list=db.courses[l]||[],busy=new Set(db.queue.filter(d=>d.league===l).map(d=>d.courseA));
+ if(!list.length)return -1;
+ const recentA=courseHistoryFor(a.id).slice(-5),recentB=courseHistoryFor(b.id).slice(-5);
+ const candidates=list.map((c,i)=>i).filter(i=>!busy.has(i));
+ candidates.sort((x,y)=>(Number(recentA.includes(x))+Number(recentB.includes(x)))-(Number(recentA.includes(y))+Number(recentB.includes(y))));
+ return candidates.find(i=>!recentA.includes(i)&&!recentB.includes(i))??candidates[0]??-1;
 }
-function generate(showAlert=true){let n=Number($("#count").value)||6;let made=0;while(db.queue.length<n){let d=makeDuel();if(!d)break;db.queue.push(d);made++}save();render();if(!made&&db.queue.length<n&&showAlert)alert("Impossible de préparer davantage de défis : il faut au moins deux élèves disponibles dans la même ligue.")}
+function makeDuel(){
+ const busy=new Set(db.queue.flatMap(d=>[d.a,d.b])),available=db.students.filter(s=>!busy.has(s.id)),pairs=[];
+ for(let i=0;i<available.length;i++)for(let j=i+1;j<available.length;j++)if(league(available[i])===league(available[j]))pairs.push([available[i],available[j]]);
+ if(!pairs.length)return null;pairs.sort((x,y)=>scheduleScore(...x)-scheduleScore(...y));
+ for(const [a,b] of pairs){const l=league(a),course=courseForPair(a,b,l);if(course>=0)return{id:db.nextId++,a:a.id,b:b.id,league:l,courseA:course,courseB:course,created:new Date().toISOString(),status:"pending"};}
+ return null;
+}
+function generate(showAlert=true){let n=Number($("#count").value)||6;let made=0;while(db.queue.length<n){let d=makeDuel();if(!d)break;db.queue.push(d);made++}save();render();if(!made&&db.queue.length<n&&showAlert)alert("Impossible de préparer davantage de défis : vérifie les élèves disponibles et les parcours distincts restants.")}
 function render(){renderQueue();renderHistory();renderRanks();renderStudents();$("#net").textContent=navigator.onLine?"Connecté (l'application fonctionne aussi hors ligne)":"Hors connexion — données enregistrées localement"}
 function renderQueue(){
  let el=$("#queue");el.innerHTML="";
@@ -136,11 +155,11 @@ function renderQueue(){
   let a=student(d.a),b=student(d.b);if(!a||!b)return;
   let courses=db.courses[d.league]||[];
   let courseA=courses[d.courseA]||{name:"Parcours",distance:"?"};
-  let courseB=courses[d.courseB]||{name:"Parcours",distance:"?"};
+  let courseB=courses[d.courseB]||{name:"Parcours",distance:"?"};let route=(courseA.route||"1, 2, 4, 6").split(",").map(x=>x.trim()).filter(Boolean);let forward=route.join(" → "),backward=route.slice().reverse().join(" → ");
   let card=document.createElement("article");card.className="card";
   card.innerHTML=`<div class="duel-head"><h3>Défi n°${d.id}</h3><span class="pill ${d.league==='Or'?'gold':''}">${d.league}</span></div>
   <div><b>${esc(a.name)}</b> contre <b>${esc(b.name)}</b></div>
-  <div class="muted">${esc(a.name)} : ${esc(courseA.name)} · ${courseA.distance} m<br>${esc(b.name)} : ${esc(courseB.name)} · ${courseB.distance} m</div>
+  <div class="muted">${esc(courseA.name)} · ${courseA.distance} m<br><b>${esc(a.name)}</b> : ${esc(forward)}<br><b>${esc(b.name)}</b> : ${esc(backward)}</div>
   <div class="player"><strong>${esc(a.name)}</strong><div class="fields"><div><label>Bonnes réponses</label><input type="number" min="0" id="aok${d.id}"></div><div><label>Total questions</label><input type="number" min="1" id="atot${d.id}"></div><div><label>Temps (mm:ss)</label><input id="atime${d.id}" placeholder="12:30"></div></div></div>
   <div class="player"><strong>${esc(b.name)}</strong><div class="fields"><div><label>Bonnes réponses</label><input type="number" min="0" id="bok${d.id}"></div><div><label>Total questions</label><input type="number" min="1" id="btot${d.id}"></div><div><label>Temps (mm:ss)</label><input id="btime${d.id}" placeholder="13:10"></div></div></div>
   <div class="actions"><button data-save="${d.id}">Enregistrer le duel</button><button class="secondary" data-cancel="${d.id}">Retirer</button></div>`;
@@ -161,16 +180,19 @@ function renderHistory(){let el=$("#history");el.innerHTML=db.history.slice().re
 function renderRanks(){for(let l of ["Argent","Or"]){let arr=db.students.filter(s=>league(s)===l).sort((a,b)=>wins(b)-wins(a)||losses(a)-losses(b));$("#rank"+(l==="Argent"?"Silver":"Gold")).innerHTML=arr.length?`<table><tr><th>Élève</th><th>V</th><th>D</th></tr>${arr.map(s=>`<tr><td>${esc(s.name)}</td><td>${wins(s)}</td><td>${losses(s)}</td></tr>`).join("")}</table>`:'<div class="muted">Aucun élève.</div>'}}
 function renderStudents(){$("#students").innerHTML=db.students.map(s=>{let h=db.history.filter(d=>d.a===s.id||d.b===s.id),distance=h.reduce((n,d)=>n+(d.a===s.id?db.courses[d.league][d.courseA]?.distance||0:db.courses[d.league][d.courseB]?.distance||0),0),correct=h.reduce((n,d)=>n+(d.a===s.id?d.ao:d.bo),0),total=h.reduce((n,d)=>n+(d.a===s.id?d.at:d.bt),0);return `<div class="card"><div class="duel-head"><h3>${esc(s.name)}</h3><span class="pill ${league(s)==='Or'?'gold':''}">${league(s)}</span></div><div class="statgrid"><div class="stat"><b>${wins(s)}</b><span class="small">Victoires</span></div><div class="stat"><b>${losses(s)}</b><span class="small">Défaites</span></div><div class="stat"><b>${distance} m</b><span class="small">Distance</span></div><div class="stat"><b>${total?Math.round(correct/total*100):0}%</b><span class="small">Réussite</span></div></div><div class="actions"><button class="secondary" data-league="${s.id}">Changer de ligue</button><button class="danger" data-del="${s.id}">Supprimer</button></div></div>`}).join("")||'<div class="muted">Ajoute les élèves pour commencer.</div>';
  $$("[data-league]").forEach(b=>b.onclick=()=>{let s=student(b.dataset.league);s.league=league(s)==="Argent"?"Or":"Argent";save();render()});$$("[data-del]").forEach(b=>b.onclick=()=>{if(confirm("Supprimer cet élève et ses défis ?")){let id=b.dataset.del;db.students=db.students.filter(s=>s.id!==id);db.queue=db.queue.filter(d=>d.a!==id&&d.b!==id);save();render()}})}
-function renderCourses(l){let el=$("#"+(l==="Argent"?"silverCourses":"goldCourses"));el.innerHTML=db.courses[l].map((c,i)=>`<div class="row"><input data-cname="${l}-${i}" value="${esc(c.name)}"><input style="max-width:110px" type="number" data-cdist="${l}-${i}" value="${c.distance}"><span class="small">m</span></div>`).join("")}
+function renderCourses(l){let el=$("#"+(l==="Argent"?"silverCourses":"goldCourses"));el.innerHTML=db.courses[l].map((c,i)=>`<div class="row"><input data-cname="${l}-${i}" value="${esc(c.name)}"><input style="max-width:110px" type="number" data-cdist="${l}-${i}" value="${c.distance}"><span class="small">m</span><input data-croute="${l}-${i}" value="${esc(c.route||"1, 2, 4, 6")}" placeholder="Balises : 1, 2, 4, 6"></div>`).join("")}
 function unlock(){if($("#pin").value!==db.pin){alert("Code incorrect.");return}$("#settingsBody").classList.remove("hidden");$("#newPin").value=db.pin;$("#promotion").value=db.promotion;$("#silverLimit").value=db.limits.Argent;$("#goldLimit").value=db.limits.Or;renderCourses("Argent");renderCourses("Or")}
+$("#classSelect").onchange=()=>{activeClassId=$("#classSelect").value;db=activeClass().data;$("#settingsBody").classList.add("hidden");$("#pin").value="";render();};
+$("#renameClass").onclick=()=>{const name=prompt("Nouveau nom de la classe :",activeClass().name);if(!name||!name.trim())return;activeClass().name=name.trim();renderClassSelect();save();};
+$("#addClass").onclick=()=>{const name=prompt("Nom de la nouvelle classe :");if(!name||!name.trim())return;const id="c"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);school.classes.push({id,name:name.trim(),data:defaultData()});activeClassId=id;db=activeClass().data;renderClassSelect();save();$("#settingsBody").classList.add("hidden");$("#pin").value="";render();};
 $$("nav button").forEach(b=>b.onclick=()=>{$$("nav button").forEach(x=>x.classList.toggle("active",x===b));$$("main section").forEach(x=>x.classList.toggle("hidden",x.id!=="page-"+b.dataset.page))});
 $("#generate").onclick=generate;$("#resetQueue").onclick=()=>{if(confirm("Retirer tous les défis en attente ?")){db.queue=[];save();render()}}
 $("#addStudent").onclick=()=>{let name=$("#newName").value.trim();if(!name)return;db.students.push({id:"s"+Date.now()+Math.random().toString(16).slice(2,5),name,league:"Argent",wins:0,played:0});$("#newName").value="";save();render()}
 $("#unlock").onclick=unlock;
-$("#saveSettings").onclick=()=>{db.pin=$("#newPin").value||"1234";db.promotion=Math.max(1,Number($("#promotion").value)||3);db.limits.Argent=Math.max(1,Number($("#silverLimit").value)||15);db.limits.Or=Math.max(1,Number($("#goldLimit").value)||18);for(let l of ["Argent","Or"])db.courses[l].forEach((c,i)=>{c.name=$(`[data-cname="${l}-${i}"]`).value;c.distance=Number($(`[data-cdist="${l}-${i}"]`).value)||c.distance});save();alert("Réglages enregistrés.")};
-$("#export").onclick=()=>{let blob=new Blob([JSON.stringify(db,null,2)],{type:"application/json"}),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="orientduel-sauvegarde.json";a.click();URL.revokeObjectURL(a.href)};
-$("#import").onchange=async e=>{try{let obj=JSON.parse(await e.target.files[0].text());if(!obj.students||!obj.courses||!obj.history)throw Error();db=obj;save();render();alert("Sauvegarde importée.")}catch{alert("Fichier de sauvegarde invalide.")}};
-$("#wipe").onclick=()=>{if(confirm("Effacer définitivement toutes les données ?")){db=defaultData();save();render();$("#settingsBody").classList.add("hidden")}};
+$("#saveSettings").onclick=()=>{db.pin=$("#newPin").value||"1234";db.promotion=Math.max(1,Number($("#promotion").value)||3);db.limits.Argent=Math.max(1,Number($("#silverLimit").value)||15);db.limits.Or=Math.max(1,Number($("#goldLimit").value)||18);for(let l of ["Argent","Or"])db.courses[l].forEach((c,i)=>{c.name=$(`[data-cname="${l}-${i}"]`).value;c.distance=Number($(`[data-cdist="${l}-${i}"]`).value)||c.distance;c.route=$(`[data-croute="${l}-${i}"]`).value.trim()||"1, 2, 4, 6"});save();alert("Réglages enregistrés.")};
+$("#export").onclick=()=>{let blob=new Blob([JSON.stringify({...db,className:activeClass().name},null,2)],{type:"application/json"}),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="orientduel-"+activeClass().name.replace(/[^a-z0-9_-]/gi,"_")+".json";a.click();URL.revokeObjectURL(a.href)};
+$("#import").onchange=async e=>{try{let obj=JSON.parse(await e.target.files[0].text());if(!obj.students||!obj.courses||!obj.history)throw Error();db=normalizeClass(obj);save();render();alert("Sauvegarde importée dans la classe "+activeClass().name+".")}catch{alert("Fichier de sauvegarde invalide.")}};
+$("#wipe").onclick=()=>{if(confirm("Effacer définitivement les données de la classe "+activeClass().name+" ? Les autres classes seront conservées.")){db=defaultData();save();render();$("#settingsBody").classList.add("hidden")}};
 window.addEventListener("online",render);window.addEventListener("offline",render);
 load();render();
 if("serviceWorker" in navigator && location.protocol!=="file:"){navigator.serviceWorker.register("./sw.js").catch(()=>{});}

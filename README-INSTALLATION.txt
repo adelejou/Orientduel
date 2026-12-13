@@ -1,27 +1,34 @@
 # ORIENT'DUEL — version PWA hors connexion
 
-## Important
-Ce dossier contient une première version installable en PWA, pas un APK Android natif.
-Pour installer une PWA, il faut l'ouvrir une première fois depuis une adresse HTTPS (avec Internet), puis utiliser « Installer l'application » / « Ajouter à l'écran d'accueil ». Après installation et chargement initial, le service worker met en cache l'application pour une utilisation hors connexion.
+## Mise à jour
+Cette version ajoute la gestion de plusieurs classes indépendantes. Lors de la première ouverture après la mise à jour, les données déjà présentes sont reprises automatiquement dans une classe nommée « Classe 1 ». Ne videz pas les données du navigateur et ne désinstallez pas l'application pour effectuer cette mise à jour.
 
 ## Installation sur tablette Android
-1. Publier le contenu de ce dossier sur un hébergement HTTPS (par exemple GitHub Pages ou un hébergement web de l'établissement).
-2. Sur la tablette, ouvrir l'adresse HTTPS avec Chrome, laisser la page charger complètement.
-3. Dans le menu Chrome, choisir « Installer l'application » ou « Ajouter à l'écran d'accueil ».
+1. Publier les fichiers de ce dossier à la racine du dépôt GitHub Pages.
+2. Sur la tablette, ouvrir l'adresse HTTPS de l'application avec Chrome et laisser la page se recharger.
+3. Si l'ancienne version reste affichée, fermer puis rouvrir l'application. Le cache de l'application a été renouvelé.
 4. Lancer ORIENT'DUEL depuis son icône. Vérifier le mode avion avant la séance.
-5. Dans Réglages, déverrouiller avec le PIN initial `1234`, puis changer le PIN et préparer les élèves/parcours.
 
-## Données et sauvegardes
-Les données sont stockées localement dans le navigateur (localStorage). Exporter régulièrement le fichier JSON depuis Réglages et le conserver ailleurs. Ne pas effacer les données du site/navigateur sans sauvegarde.
+## Classes et données
+- Le sélecteur en haut permet de passer d'une classe à l'autre.
+- Chaque classe possède ses propres élèves, défis en attente, résultats, classements, statistiques, parcours et historique.
+- Pour créer ou renommer une classe : ouvrir Réglages, saisir le PIN enseignant, puis utiliser les boutons de gestion des classes.
+- L'export JSON depuis Réglages concerne la classe actuellement sélectionnée. Donner un nom différent à chaque fichier de sauvegarde.
+- Ne pas effacer les données du site/navigateur sans avoir exporté les sauvegardes.
 
-## Fonctions de cette version
-- Tableau avec plusieurs défis visibles, saisie et enregistrement indépendant.
-- Défis entre élèves d'une même ligue, pas de double affectation simultanée.
-- Choix d'adversaires privilégiant les rencontres moins fréquentes.
+## Parcours et sens de course
+- Chaque duel utilise un parcours commun aux deux élèves, mais dans des sens opposés.
+- Les défis simultanés d'une même ligue reçoivent des parcours différents (jusqu'au nombre de parcours disponibles, soit huit).
+- Pour chaque parcours, l'enseignant peut modifier le nom, la distance et l'ordre des balises. Exemple : `1, 2, 4, 6`. Le second élève voit automatiquement l'ordre inverse : `6 → 4 → 2 → 1`.
+- Le système essaie aussi d'éviter qu'un élève retrouve trop rapidement un parcours déjà utilisé.
+
+## Fonctions conservées
+- Défis entre élèves d'une même classe et d'une même ligue ; un élève ne peut pas être affecté à deux défis en attente.
+- Choix d'adversaires privilégiant les rencontres moins fréquentes et l'équilibre du nombre de duels.
 - Promotion après le nombre de victoires défini (3 par défaut).
 - Temps limite Argent 15 min, Or 18 min ; réponses d'abord, temps en cas d'égalité.
-- 8 parcours par ligue, noms et distances modifiables.
 - Classements, statistiques élèves, export/import JSON.
+- Fonctionnement hors connexion après chargement initial sur HTTPS.
 
-## Limites à connaître
-C'est un prototype fonctionnel à valider sur la tablette et avec une séance réelle. Le choix du parcours d'un duel est commun aux deux élèves, avec historique de rotation individuel simplifié. Une application Android native (APK) demanderait une étape de compilation distincte.
+## Important
+Il s'agit d'une application web installable (PWA), pas d'un APK Android natif. La mise à jour doit être testée sur la tablette avant une séance réelle.
